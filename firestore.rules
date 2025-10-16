@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Group membership: only members may read/write group data
+    function isMember(groupId) {
+      return exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+    }
+
+    // Allow users to read/write their own membership doc within a group
+    match /groups/{groupId} {
+      allow read: if request.auth != null && isMember(groupId);
+      allow create: if request.auth != null; // allow creating groups
+      allow update, delete: if request.auth != null && isMember(groupId);
+
+      match /members/{userId} {
+        allow create: if request.auth != null && request.auth.uid == userId;
+        allow read, update, delete: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Chores collection within a group
+      match /chores/{choreId} {
+        allow read, write: if request.auth != null && isMember(groupId);
+      }
+
+      // You can add other collections similarly, all guarded by isMember(groupId)
+    }
+  }
+}
+
+
